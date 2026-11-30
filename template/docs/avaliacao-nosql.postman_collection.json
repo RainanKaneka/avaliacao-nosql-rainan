@@ -1,0 +1,452 @@
+{
+  "info": {
+    "_postman_id": "a7f3c8e2-4b1a-4c9d-9e21-8f5b2d4c1a01",
+    "name": "Avaliação Prática MongoDB - API Catálogo DSM",
+    "description": "Coleção completa de testes da API REST de catálogo (MongoDB + Mongoose + Express + TypeScript) conforme o Guia do Aluno.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "categoriaId", "value": "6b0e044f9edfabb16f1342a4" },
+    { "key": "productId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "item": [
+        {
+          "name": "GET /api/health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Banco conectado (status ok e database true)', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.status).to.eql('ok');",
+                  "  pm.expect(body.database).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Relatório Aggregation (captura categoriaId)",
+      "item": [
+        {
+          "name": "GET /api/reports/stock-by-category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const report = pm.response.json();",
+                  "pm.test('Retorna relatório agregado por categoria', () => {",
+                  "  pm.expect(report).to.be.an('array').and.not.be.empty;",
+                  "  pm.expect(report[0]).to.have.all.keys('categoriaId', 'categoriaNome', 'quantidadeProdutos', 'totalEstoque', 'valorTotalEstoque');",
+                  "});",
+                  "if (Array.isArray(report) && report.length > 0) {",
+                  "  const cat = report.find(c => c.categoriaNome === 'Periféricos') || report[0];",
+                  "  pm.collectionVariables.set('categoriaId', cat.categoriaId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/stock-by-category"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. CRUD de Produtos",
+      "item": [
+        {
+          "name": "POST /api/products (válido)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Documento criado com _id e timestamps', () => {",
+                  "  pm.expect(body).to.have.property('_id');",
+                  "  pm.expect(body).to.have.property('createdAt');",
+                  "  pm.expect(body).to.have.property('updatedAt');",
+                  "});",
+                  "if (body._id) pm.collectionVariables.set('productId', body._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Monitor 24\",\n  \"descricao\": \"Monitor Full HD\",\n  \"preco\": 899.9,\n  \"estoque\": 10,\n  \"ativo\": true,\n  \"categoriaId\": \"{{categoriaId}}\",\n  \"tags\": [\"monitor\", \"fullhd\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/products"
+          }
+        },
+        {
+          "name": "POST /api/products (preço negativo -> 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Recusa preço negativo com HTTP 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Produto Inválido\",\n  \"preco\": -10,\n  \"estoque\": 5,\n  \"categoriaId\": \"{{categoriaId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/products"
+          }
+        },
+        {
+          "name": "GET /api/products/:id (existente)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Retorna o produto consultado', () => pm.expect(pm.response.json()._id).to.eql(pm.collectionVariables.get('productId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          }
+        },
+        {
+          "name": "GET /api/products/:id (ID inválido -> 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('ID inválido retorna HTTP 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/id-invalido"
+          }
+        },
+        {
+          "name": "GET /api/products/:id (ID inexistente -> 404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('ID inexistente retorna HTTP 404', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/507f1f77bcf86cd799439011"
+          }
+        },
+        {
+          "name": "PATCH /api/products/:id ($set e $inc)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Atualizou preco ($set) e estoque ($inc)', () => {",
+                  "  pm.expect(body.preco).to.eql(950);",
+                  "  pm.expect(body.estoque).to.eql(8);",
+                  "  pm.expect(body.descricao).to.eql('Monitor atualizado');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"preco\": 950,\n  \"estoqueDelta\": -2,\n  \"descricao\": \"Monitor atualizado\"\n}"
+            },
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          }
+        },
+        {
+          "name": "PATCH /api/products/:id (estoque negativo recusado -> 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Recusa estoque negativo com HTTP 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estoqueDelta\": -100\n}"
+            },
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          }
+        },
+        {
+          "name": "DELETE /api/products/:id (desativa ativo=false)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Desativado com ativo=false preservando histórico', () => pm.expect(pm.response.json().ativo).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Filtros e Operadores MongoDB",
+      "item": [
+        {
+          "name": "Igualdade: ativo=true",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Todos os itens retornados possuem ativo=true', () => {",
+                  "  const items = pm.response.json().items;",
+                  "  pm.expect(items.length).to.be.above(0);",
+                  "  pm.expect(items.every(i => i.ativo === true)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?ativo=true" }
+        },
+        {
+          "name": "Comparação ($lte): estoqueMax=10",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Todos os itens possuem estoque <= 10', () => {",
+                  "  const items = pm.response.json().items;",
+                  "  pm.expect(items.every(i => i.estoque <= 10)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?estoqueMax=10" }
+        },
+        {
+          "name": "Intervalo ($gte e $lte): precoMin=100&precoMax=500",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Todos os itens possuem preço entre 100 e 500', () => {",
+                  "  const items = pm.response.json().items;",
+                  "  pm.expect(items.every(i => i.preco >= 100 && i.preco <= 500)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?precoMin=100&precoMax=500" }
+        },
+        {
+          "name": "Regex segura: termo=usb",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Busca textual por usb retornou resultados', () => {",
+                  "  pm.expect(pm.response.json().total).to.be.at.least(5);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?termo=usb" }
+        },
+        {
+          "name": "Lógico ($and padrão): ativo=true&precoMin=100",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Aplica $and (ativo=true E preco>=100)', () => {",
+                  "  const items = pm.response.json().items;",
+                  "  pm.expect(items.every(i => i.ativo === true && i.preco >= 100)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?ativo=true&precoMin=100" }
+        },
+        {
+          "name": "Lógico ($or): ativo=true&precoMin=100&modo=ou",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Aplica $or (ativo=true OU preco>=100)', () => {",
+                  "  const items = pm.response.json().items;",
+                  "  pm.expect(items.every(i => i.ativo === true || i.preco >= 100)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?ativo=true&precoMin=100&modo=ou" }
+        },
+        {
+          "name": "Existência ($exists): somenteComDescricao=true",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Todos os itens possuem descricao', () => {",
+                  "  const items = pm.response.json().items;",
+                  "  pm.expect(items.every(i => typeof i.descricao === 'string' && i.descricao.length > 0)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?somenteComDescricao=true" }
+        },
+        {
+          "name": "Segurança: bloqueia operador arbitrário preco[$gt]=0 -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400 bloqueando operador arbitrário', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?preco[$gt]=0" }
+        }
+      ]
+    },
+    {
+      "name": "5. Paginação",
+      "item": [
+        {
+          "name": "GET /api/products?page=1&limit=5",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Metadados de paginação corretos', () => {",
+                  "  pm.expect(body.page).to.eql(1);",
+                  "  pm.expect(body.limit).to.eql(5);",
+                  "  pm.expect(body.items.length).to.be.at.most(5);",
+                  "  pm.expect(body).to.have.property('total');",
+                  "  pm.expect(body).to.have.property('totalPages');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?page=1&limit=5" }
+        },
+        {
+          "name": "GET /api/products?limit=100 (limitado ao máximo 50)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('limit limitado ao máximo de 50', () => pm.expect(pm.response.json().limit).to.eql(50));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?limit=100" }
+        }
+      ]
+    }
+  ]
+}
